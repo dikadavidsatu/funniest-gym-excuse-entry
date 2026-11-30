@@ -8,7 +8,7 @@
 // (UTF-8 text, 1 to 200 characters, a single non-blank line) and fails
 // loudly instead of shipping an invalid artifact.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The excuse: the workout was cancelled by a fitness tracker that already
@@ -31,5 +31,16 @@ if (EXCUSE.trim() === "" || EXCUSE.includes("\n")) {
 mkdirSync(outDir, { recursive: true });
 // Write exactly the line and nothing else: no trailing newline, so the
 // file's character count is the line's character count (145, gate is 1-200).
-writeFileSync(join(outDir, "entry.txt"), EXCUSE, "utf8");
-console.log(`wrote ${chars}-character entry to ${join(outDir, "entry.txt")}`);
+const target = join(outDir, "entry.txt");
+writeFileSync(target, EXCUSE, "utf8");
+// Read back and assert byte-exactness: the bytes on disk must be exactly
+// the intended line — same byte length and same content, no stray newline
+// or encoding surprise. Fail loudly rather than ship a wrong artifact.
+const written = readFileSync(target);
+const expected = Buffer.from(EXCUSE, "utf8");
+if (written.length !== expected.length || !written.equals(expected)) {
+  throw new Error(
+    `entry.txt mismatch: wrote ${written.length} bytes, expected ${expected.length} bytes of the intended line`,
+  );
+}
+console.log(`verified ${written.length}-byte entry at ${target}`);
